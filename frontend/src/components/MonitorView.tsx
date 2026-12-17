@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Globe2, RefreshCw } from 'lucide-react';
 import { api } from '../api';
 import type { MonitorResponse } from '../types';
+import { ArbitrageGlobe3D } from './ArbitrageGlobe3D';
 
 interface Props {
   token: string;
@@ -74,6 +75,21 @@ export const MonitorView: React.FC<Props> = ({ token, initialSymbol }) => {
 
       {error && <div className="error-box">{error}</div>}
 
+      <section className="glass-panel globe-panel">
+        <div className="globe-panel-header">
+          <div className="globe-panel-title">
+            <Globe2 size={16} color="var(--accent)" />
+            <span>Spatial Liquidity Mesh — {querySymbol}</span>
+          </div>
+          <span className="globe-panel-sub">
+            {data?.ticks.length ?? 0} venues · {data?.opportunities.length ?? 0} active crosses
+          </span>
+        </div>
+        <div className="globe-stage">
+          <ArbitrageGlobe3D opportunities={data?.opportunities ?? []} activeSymbol={querySymbol} />
+        </div>
+      </section>
+
       <div className="table-wrap" style={{ marginBottom: 20 }}>
         <table>
           <thead>
@@ -113,7 +129,9 @@ export const MonitorView: React.FC<Props> = ({ token, initialSymbol }) => {
         </table>
       </div>
 
-      <h3 style={{ margin: '0 0 10px', fontSize: '1rem' }}>Active Arbitrage Crosses ({data?.opportunities.length ?? 0})</h3>
+      <div className="section-heading">
+        <span>Active Arbitrage Crosses ({data?.opportunities.length ?? 0})</span>
+      </div>
       <div className="table-wrap">
         <table>
           <thead>

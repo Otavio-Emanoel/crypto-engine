@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, Radio, Search } from 'lucide-react';
+import { Activity, Globe2, Radio, Search } from 'lucide-react';
 import { api } from '../api';
 import type { Opportunity, PipelineMetrics, ScannerPayload } from '../types';
+import { ArbitrageGlobe3D } from './ArbitrageGlobe3D';
+import { Tilt3DCard } from './Tilt3DCard';
 
 interface Props {
   token: string;
@@ -93,7 +95,7 @@ export const ScannerView: React.FC<Props> = ({ token, onSelectSymbol }) => {
   return (
     <div>
       <div className="stats-grid">
-        <div className="stat-card">
+        <Tilt3DCard className="stat-card">
           <div className="stat-label">Stream Status</div>
           <div className="stat-value" style={{ fontSize: '1rem', marginTop: 10 }}>
             <span className={`badge ${wsStatus === 'live' ? 'badge-live' : 'badge-warn'}`}>
@@ -101,30 +103,45 @@ export const ScannerView: React.FC<Props> = ({ token, onSelectSymbol }) => {
               {wsStatus === 'live' ? 'LIVE WS' : wsStatus.toUpperCase()}
             </span>
           </div>
-        </div>
-        <div className="stat-card">
+        </Tilt3DCard>
+        <Tilt3DCard className="stat-card">
           <div className="stat-label">Opportunities</div>
           <div className="stat-value">{filtered.length}</div>
-        </div>
-        <div className="stat-card">
+        </Tilt3DCard>
+        <Tilt3DCard className="stat-card">
           <div className="stat-label">Tracked Symbols</div>
           <div className="stat-value">{metrics?.trackedSymbols ?? '-'}</div>
-        </div>
-        <div className="stat-card">
+        </Tilt3DCard>
+        <Tilt3DCard className="stat-card">
           <div className="stat-label">Ticks Processed</div>
           <div className="stat-value">{metrics ? metrics.ticksReceived.toLocaleString() : '-'}</div>
-        </div>
-        <div className="stat-card">
+        </Tilt3DCard>
+        <Tilt3DCard className="stat-card">
           <div className="stat-label">Last Update</div>
           <div className="stat-value mono" style={{ fontSize: '1.05rem', marginTop: 10 }}>
             {lastUpdated}
           </div>
-        </div>
+        </Tilt3DCard>
       </div>
+
+      <section className="glass-panel globe-panel">
+        <div className="globe-panel-header">
+          <div className="globe-panel-title">
+            <Globe2 size={16} color="var(--accent)" />
+            <span>3D Spatial Arbitrage Topology</span>
+          </div>
+          <span className="globe-panel-sub">
+            {filtered.length} active cross-exchange vectors
+          </span>
+        </div>
+        <div className="globe-stage">
+          <ArbitrageGlobe3D opportunities={filtered} />
+        </div>
+      </section>
 
       <div className="toolbar">
         <div className="toolbar-group">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Search size={16} color="var(--muted)" />
             <input
               className="input"
@@ -149,7 +166,7 @@ export const ScannerView: React.FC<Props> = ({ token, onSelectSymbol }) => {
           </select>
         </div>
         <div style={{ color: 'var(--muted)', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Activity size={14} /> Click any row to open real-time symbol monitor
+          <Activity size={14} color="var(--accent)" /> Click any row to open real-time symbol monitor
         </div>
       </div>
 
