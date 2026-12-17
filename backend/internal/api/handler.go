@@ -174,3 +174,11 @@ func (h *Handler) Exchanges(w http.ResponseWriter, r *http.Request) {
 		"exchanges": constants.SupportedExchanges(),
 	})
 }
+
+func (h *Handler) Symbols(w http.ResponseWriter, r *http.Request) {
+	symbols := h.pipeline.GetAvailableSymbols()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"count":   len(symbols),
+		"symbols": symbols,
+	})
+}

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/Otavio-Emanoel/crypto-engine/internal/api"
+	"github.com/Otavio-Emanoel/crypto-engine/internal/application/future"
+	"github.com/Otavio-Emanoel/crypto-engine/internal/application/monitor"
 	"github.com/Otavio-Emanoel/crypto-engine/internal/auth"
 	"github.com/Otavio-Emanoel/crypto-engine/internal/config"
 	"github.com/Otavio-Emanoel/crypto-engine/internal/realtime"
@@ -16,6 +18,41 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
+
+func startBackgroundProcessors(stopCh <-chan struct{}) {
+	// Initialize fees & exchange integrations
+	monitor.GetIntegrationManager()
+
+	// Future Scanner REST loop (every 2s)
+	go func() {
+		future.ProcessFuture()
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stopCh:
+				return
+			case <-ticker.C:
+				future.ProcessFuture()
+			}
+		}
+	}()
+
+	// Spot x Spot Monitor REST loop (every 5s)
+	go func() {
+		monitor.ProcessSpotMonitor()
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stopCh:
+				return
+			case <-ticker.C:
+				monitor.ProcessSpotMonitor()
+			}
+		}
+	}()
+}
 
 func main() {
 	cfg := config.Load()
@@ -49,7 +86,10 @@ func main() {
 		MaxTickAgeMs:       cfg.MaxTickAgeMs,
 		BroadcastInterval:  cfg.BroadcastInterval,
 	}, authSvc.ResolveUserIDFromRequest)
-	pipeline.Start()
+	go pipeline.Start()
+
+	procStopCh := make(chan struct{})
+	startBackgroundProcessors(procStopCh)
 
 	mongoOK := func() bool {
 		pingCtx, pingCancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -79,6 +119,7 @@ func main() {
 	<-sigCh
 
 	pkg.LogI("Shutting down crypto-engine gracefully...")
+	close(procStopCh)
 	pipeline.Stop()
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)

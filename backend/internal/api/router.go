@@ -32,14 +32,18 @@ func NewRouter(h *Handler, authSvc *auth.Service, pipeline *realtime.Pipeline, a
 	r.Post("/v1/auth/register", h.Register)
 	r.Post("/v1/auth/login", h.Login)
 
-	// WebSocket endpoint (validates JWT via Bearer header or ?token= query param)
+	// WebSocket endpoints (validates JWT via Bearer header or ?token= query param)
 	r.Get("/ws/scanner", pipeline.Dispatcher.HandleWebsocket)
+	r.Get("/ws/v2/monitor", pipeline.Dispatcher.HandleWebsocket)
 
 	// Protected REST endpoints
 	r.Group(func(r chi.Router) {
 		r.Use(authSvc.Middleware)
 		r.Get("/v1/auth/me", h.Me)
 		r.Get("/v1/scanner", h.Scanner)
+		r.Get("/v1/arbitrage", h.GetArbitrage)
+		r.Get("/v1/arbitrage/future/scanner", h.GetFutureScanner)
+		r.Get("/v1/symbols", h.Symbols)
 		r.Get("/v1/monitor/{symbol}", h.MonitorSymbol)
 		r.Get("/v1/metrics", h.Metrics)
 	})

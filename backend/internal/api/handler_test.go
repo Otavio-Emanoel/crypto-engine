@@ -133,4 +133,35 @@ func TestAPIAuthAndScannerFlow(t *testing.T) {
 	router.ServeHTTP(recMon, reqMon)
 	assert.Equal(t, http.StatusOK, recMon.Code)
 	assert.Contains(t, recMon.Body.String(), "MEXC")
+
+	// 6. Protected /v1/symbols returns all tracked symbols
+	reqSyms := httptest.NewRequest(http.MethodGet, "/v1/symbols", nil)
+	reqSyms.Header.Set("Authorization", "Bearer "+regResp.Token)
+	recSyms := httptest.NewRecorder()
+	router.ServeHTTP(recSyms, reqSyms)
+	assert.Equal(t, http.StatusOK, recSyms.Code)
+	assert.Contains(t, recSyms.Body.String(), "BTCUSDT")
+
+	// 7. Protected /v1/arbitrage/future/scanner (JSON & MessagePack)
+	reqFutScan := httptest.NewRequest(http.MethodGet, "/v1/arbitrage/future/scanner?limit=100", nil)
+	reqFutScan.Header.Set("Authorization", "Bearer "+regResp.Token)
+	recFutScan := httptest.NewRecorder()
+	router.ServeHTTP(recFutScan, reqFutScan)
+	assert.Equal(t, http.StatusOK, recFutScan.Code)
+	assert.Contains(t, recFutScan.Header().Get("Content-Type"), "application/json")
+
+	reqMsgPack := httptest.NewRequest(http.MethodGet, "/v1/arbitrage/future/scanner?limit=100", nil)
+	reqMsgPack.Header.Set("Authorization", "Bearer "+regResp.Token)
+	reqMsgPack.Header.Set("Accept", "application/x-msgpack")
+	recMsgPack := httptest.NewRecorder()
+	router.ServeHTTP(recMsgPack, reqMsgPack)
+	assert.Equal(t, http.StatusOK, recMsgPack.Code)
+	assert.Contains(t, recMsgPack.Header().Get("Content-Type"), "application/x-msgpack")
+
+	// 8. Protected /v1/arbitrage returns Monitor list
+	reqArb := httptest.NewRequest(http.MethodGet, "/v1/arbitrage", nil)
+	reqArb.Header.Set("Authorization", "Bearer "+regResp.Token)
+	recArb := httptest.NewRecorder()
+	router.ServeHTTP(recArb, reqArb)
+	assert.Equal(t, http.StatusOK, recArb.Code)
 }
