@@ -1,7 +1,9 @@
 import type { MonitorResponse, PipelineMetrics, ScannerPayload, User } from './types';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-const WS_URL = import.meta.env.VITE_WS_URL || API_URL.replace(/^http/, 'ws');
+const API_URL = import.meta.env.VITE_API_URL || '';
+const WS_URL =
+  import.meta.env.VITE_WS_URL ||
+  `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`;
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers: Record<string, string> = {
