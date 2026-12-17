@@ -76,3 +76,19 @@ func (a *Aggregator) SymbolCount() int {
 	defer a.mu.RUnlock()
 	return len(a.prices)
 }
+
+// GetAllGrouped returns a thread-safe copy of all ticks grouped by normalized symbol.
+func (a *Aggregator) GetAllGrouped() map[string][]collector.Tick {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	grouped := make(map[string][]collector.Tick, len(a.prices))
+	for sym, marketMap := range a.prices {
+		ticks := make([]collector.Tick, 0, len(marketMap))
+		for _, tick := range marketMap {
+			ticks = append(ticks, tick)
+		}
+		grouped[sym] = ticks
+	}
+	return grouped
+}

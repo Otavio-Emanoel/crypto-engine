@@ -11,6 +11,7 @@ import (
 	"github.com/Otavio-Emanoel/crypto-engine/internal/realtime/collector"
 	"github.com/Otavio-Emanoel/crypto-engine/internal/realtime/dispatcher"
 	"github.com/Otavio-Emanoel/crypto-engine/internal/realtime/engine"
+	"github.com/Otavio-Emanoel/crypto-engine/internal/realtime/invertidas"
 	"github.com/Otavio-Emanoel/crypto-engine/pkg"
 )
 
@@ -35,6 +36,7 @@ type Pipeline struct {
 	Collectors *collector.Manager
 	Aggregator *aggregator.Aggregator
 	Dispatcher *dispatcher.Dispatcher
+	Invertidas *invertidas.Tracker
 	cfg        Config
 
 	stopCh   chan struct{}
@@ -60,6 +62,7 @@ func NewPipeline(cfg Config, authResolver dispatcher.AuthResolver) *Pipeline {
 		Collectors: collector.NewManager(),
 		Aggregator: aggregator.New(),
 		Dispatcher: dispatcher.New(authResolver),
+		Invertidas: invertidas.NewTracker(),
 		cfg:        cfg,
 		stopCh:     make(chan struct{}),
 	}
@@ -123,7 +126,28 @@ func (p *Pipeline) runLoop(tickChan <-chan collector.Tick) {
 				continue
 			}
 
-			opps := engine.Analyze(snapshot, p.cfg.MinSpreadThreshold, p.cfg.MaxTickAgeMs)
+			// Evaluate all opportunities (including negative spreads so EN mode and invertidas tracking work)
+			opps := engine.Analyze(snapshot, -100, p.cfg.MaxTickAgeMs)
+			now := time.Now().UTC()
+			for idx := range opps {
+				p.Invertidas.Observe(opps[idx].Code, opps[idx].EntrySpread, opps[idx].ExitSpread, now)
+				sum := p.Invertidas.GetSummary(opps[idx].Code, now)
+				byInterval := make(map[string]engine.IntervalStats, len(sum.ByInterval))
+				for k, v := range sum.ByInterval {
+					byInterval[k] = engine.IntervalStats{
+						TotalEntries:  v.TotalEntries,
+						TotalExits:    v.TotalExits,
+						InvertedCount: v.InvertedCount,
+					}
+				}
+				opps[idx].HistCruzamento = &engine.HistCruzamento{
+					TotalEntries:  sum.TotalEntries,
+					TotalExits:    sum.TotalExits,
+					InvertedCount: sum.InvertedCount,
+					ByInterval:    byInterval,
+				}
+			}
+
 			sort.Slice(opps, func(i, j int) bool {
 				return opps[i].EntrySpread > opps[j].EntrySpread
 			})
@@ -187,6 +211,76 @@ func (p *Pipeline) GetSymbolMonitor(symbol string) ([]collector.Tick, []engine.O
 		ticks = []collector.Tick{}
 	}
 	return ticks, matchingOpps
+}
+
+// SymbolInfo summarizes a tracked coin across all connected exchanges.
+type SymbolInfo struct {
+	Symbol         string   `json:"symbol"`
+	Exchanges      []string `json:"exchanges"`
+	Markets        []string `json:"markets"`
+	ExchangesCount int      `json:"exchangesCount"`
+	BestSpread     float64  `json:"bestSpread"`
+	HasOpportunity bool     `json:"hasOpportunity"`
+}
+
+// GetAvailableSymbols returns all tracked symbols sorted by best spread descending, then symbol ascending.
+func (p *Pipeline) GetAvailableSymbols() []SymbolInfo {
+	grouped := p.Aggregator.GetAllGrouped()
+
+	bestSpreadBySym := make(map[string]float64)
+	hasOppBySym := make(map[string]bool)
+	for _, opp := range p.GetLatestOpportunities() {
+		full := strings.ToUpper(opp.Symbol + opp.Currency)
+		if !hasOppBySym[full] || opp.EntrySpread > bestSpreadBySym[full] {
+			bestSpreadBySym[full] = opp.EntrySpread
+			hasOppBySym[full] = true
+		}
+	}
+
+	out := make([]SymbolInfo, 0, len(grouped))
+	for sym, ticks := range grouped {
+		exSet := make(map[string]struct{})
+		mktSet := make(map[string]struct{})
+		for _, t := range ticks {
+			exSet[t.Exchange] = struct{}{}
+			mktSet[strings.ToUpper(t.MarketType)] = struct{}{}
+		}
+		exchanges := make([]string, 0, len(exSet))
+		for ex := range exSet {
+			exchanges = append(exchanges, ex)
+		}
+		sort.Strings(exchanges)
+
+		markets := make([]string, 0, len(mktSet))
+		for m := range mktSet {
+			markets = append(markets, m)
+		}
+		sort.Strings(markets)
+
+		out = append(out, SymbolInfo{
+			Symbol:         sym,
+			Exchanges:      exchanges,
+			Markets:        markets,
+			ExchangesCount: len(exchanges),
+			BestSpread:     bestSpreadBySym[sym],
+			HasOpportunity: hasOppBySym[sym],
+		})
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].HasOpportunity != out[j].HasOpportunity {
+			return out[i].HasOpportunity
+		}
+		if out[i].BestSpread != out[j].BestSpread {
+			return out[i].BestSpread > out[j].BestSpread
+		}
+		if out[i].ExchangesCount != out[j].ExchangesCount {
+			return out[i].ExchangesCount > out[j].ExchangesCount
+		}
+		return out[i].Symbol < out[j].Symbol
+	})
+
+	return out
 }
 
 // GetMetrics returns current observability counters.

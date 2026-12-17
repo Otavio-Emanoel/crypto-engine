@@ -70,11 +70,13 @@ type Opportunity struct {
 	BuyFrom        string          `json:"buyFrom"`
 	BuyType        string          `json:"buyType"`
 	BuyPrice       float64         `json:"buyPrice"`
+	BuyLiq         float64         `json:"buyLiquidity"`
 	BuyVol24       float64         `json:"buyVol24"`
 	BuyFR          float64         `json:"buyFundingRate"`
 	SellTo         string          `json:"sellTo"`
 	SellType       string          `json:"sellType"`
 	SellPrice      float64         `json:"sellPrice"`
+	SellLiq        float64         `json:"sellLiquidity"`
 	SellVol24      float64         `json:"sellVol24"`
 	SellFR         float64         `json:"sellFundingRate"`
 	EntrySpread    float64         `json:"entrySpread"`
@@ -187,6 +189,13 @@ func BuildPayload(opps []Opportunity) ScannerPayload {
 	}
 }
 
+func pickVol24(t collector.Tick) float64 {
+	if t.Vol24 > 0 {
+		return t.Vol24
+	}
+	return t.AskQty * t.Ask
+}
+
 func analyzeSymbol(symbol string, ticks []collector.Tick, threshold float64, maxAgeMillis int64, nowISO string) []Opportunity {
 	results := []Opportunity{}
 
@@ -225,7 +234,7 @@ func analyzeSymbol(symbol string, ticks []collector.Tick, threshold float64, max
 
 			// Cenário 1: Compra na corretora "A" (ask), Vende na "B" (bid)
 			entry1 := (b.Bid - a.Ask) / a.Ask * 100
-			exit1 := (a.Bid - b.Ask) / b.Ask * 100
+			exit1 := (a.Bid - b.Ask) / a.Bid * 100
 
 			if entry1 >= threshold {
 				buyType := marketTypeLabel(a.MarketType)
@@ -237,18 +246,20 @@ func analyzeSymbol(symbol string, ticks []collector.Tick, threshold float64, max
 				}
 
 				results = append(results, Opportunity{
-					Type:           "opportunity",
+					Type:           deriveType(a.MarketType, b.MarketType),
 					Symbol:         base,
 					Currency:       quote,
 					BuyFrom:        strings.ToLower(a.Exchange),
 					BuyType:        buyType,
 					BuyPrice:       a.Ask,
-					BuyVol24:       a.AskQty * a.Ask,
+					BuyLiq:         a.AskQty * a.Ask,
+					BuyVol24:       pickVol24(a),
 					BuyFR:          0,
 					SellTo:         strings.ToLower(b.Exchange),
 					SellType:       sellType,
 					SellPrice:      b.Bid,
-					SellVol24:      b.BidQty * b.Bid,
+					SellLiq:        b.BidQty * b.Bid,
+					SellVol24:      pickVol24(b),
 					SellFR:         0,
 					EntrySpread:    entry1,
 					ExitSpread:     exit1,
@@ -261,7 +272,7 @@ func analyzeSymbol(symbol string, ticks []collector.Tick, threshold float64, max
 
 			// Cenário 2: Compra na corretora "B" (ask), Vende na "A" (bid)
 			entry2 := (a.Bid - b.Ask) / b.Ask * 100
-			exit2 := (b.Bid - a.Ask) / a.Ask * 100
+			exit2 := (b.Bid - a.Ask) / b.Bid * 100
 
 			if entry2 >= threshold {
 				buyType := marketTypeLabel(b.MarketType)
@@ -273,18 +284,20 @@ func analyzeSymbol(symbol string, ticks []collector.Tick, threshold float64, max
 				}
 
 				results = append(results, Opportunity{
-					Type:           "opportunity",
+					Type:           deriveType(b.MarketType, a.MarketType),
 					Symbol:         base,
 					Currency:       quote,
 					BuyFrom:        strings.ToLower(b.Exchange),
 					BuyType:        buyType,
 					BuyPrice:       b.Ask,
-					BuyVol24:       b.AskQty * b.Ask,
+					BuyLiq:         b.AskQty * b.Ask,
+					BuyVol24:       pickVol24(b),
 					BuyFR:          0,
 					SellTo:         strings.ToLower(a.Exchange),
 					SellType:       sellType,
 					SellPrice:      a.Bid,
-					SellVol24:      a.BidQty * a.Bid,
+					SellLiq:        a.BidQty * a.Bid,
+					SellVol24:      pickVol24(a),
 					SellFR:         0,
 					EntrySpread:    entry2,
 					ExitSpread:     exit2,

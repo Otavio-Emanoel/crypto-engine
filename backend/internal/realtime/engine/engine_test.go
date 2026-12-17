@@ -48,8 +48,8 @@ func TestAnalyze_SuccessSpread(t *testing.T) {
 	if opp.Currency != "USDT" {
 		t.Errorf("Currency errado: %s (esperava USDT)", opp.Currency)
 	}
-	if opp.Type != "opportunity" {
-		t.Errorf("Type deveria ser 'opportunity', obteve %s", opp.Type)
+	if opp.Type != "SPOT_FUTURE" {
+		t.Errorf("Type deveria ser 'SPOT_FUTURE', obteve %s", opp.Type)
 	}
 	if opp.BuyFrom != "kucoin" {
 		t.Errorf("BuyFrom deveria ser 'kucoin', obteve %s", opp.BuyFrom)
