@@ -1,0 +1,16 @@
+# Binaries & build artifacts
+backend/bin/
+backend/crypto-engine
+frontend/dist/
+frontend/node_modules/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
