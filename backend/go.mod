@@ -11,7 +11,14 @@ require (
 	go.mongodb.org/mongo-driver v1.17.10
 )
 
-require github.com/andybalholm/brotli v1.1.1
+require (
+	github.com/andybalholm/brotli v1.1.1
+	github.com/valyala/fastjson v1.6.7
+	github.com/vmihailenco/msgpack/v5 v5.4.1
+	github.com/xrash/smetrics v0.0.0-20261013231157-39c47d93efba
+)
+
+require github.com/vmihailenco/tagparser/v2 v2.0.0 // indirect
 
 require (
 	github.com/golang/snappy v0.0.4 // indirect

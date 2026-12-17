@@ -1,0 +1,3 @@
+package pkg
+
+const DEFAULT_DATE_TIME_FORMAT = "02/01/2006 15:04"
