@@ -3,18 +3,20 @@ package api
 import (
 	"net/http"
 
+	"github.com/Otavio-Emanoel/crypto-engine/internal/api/middleware"
 	"github.com/Otavio-Emanoel/crypto-engine/internal/auth"
 	"github.com/Otavio-Emanoel/crypto-engine/internal/realtime"
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 )
 
 func NewRouter(h *Handler, authSvc *auth.Service, pipeline *realtime.Pipeline, allowedOrigins []string) http.Handler {
 	r := chi.NewRouter()
 
-	r.Use(middleware.Recoverer)
-	r.Use(middleware.RealIP)
+	r.Use(chiMiddleware.Recoverer)
+	r.Use(chiMiddleware.RealIP)
+	r.Use(middleware.CompressionMiddleware)
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   allowedOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
